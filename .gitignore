@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# 构建产物
+.build/
+dist/
+*.dmg
+*.xcuserstate
+xcuserdata/
+
+# 临时文件
+*.log
+*.tmp
+*.swp
+*~
+.workbuddy/
+.github-push.json
