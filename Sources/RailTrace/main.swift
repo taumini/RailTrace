@@ -2,16 +2,23 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
+    private var updateWindow: NSWindow?
     private let model = AppModel.shared
+    private let updater = Updater.shared
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
         makeWindow()
         applyDebugHooks()
+        updater.onUpdateFound = { [weak self] info in self?.showUpdatePrompt(info) }
+        // 不常驻菜单栏：只在启动 3 秒后自动检查一次；关闭自动更新时不请求
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            self?.updater.autoCheckOnLaunch()
+        }
     }
 
     /// 调试入口，仅用于本机截图与验证，不影响正常使用。
@@ -317,7 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openSettings() {
         if settingsWindow == nil {
-            let hosting = NSHostingView(rootView: SettingsView(model: model))
+            let hosting = NSHostingView(rootView: SettingsView(model: model, updater: updater))
             let size = hosting.fittingSize
             let w = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 440, height: size.height),
@@ -332,6 +339,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindow = w
         }
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: - 更新提示
+
+    private func showUpdatePrompt(_ info: UpdateInfo) {
+        if let window = updateWindow, window.isVisible {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let root = UpdatePromptView(updater: updater, info: info) { [weak self] in
+            self?.updateWindow?.close()
+        }
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 360),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "软件更新"
+        window.contentViewController = NSHostingController(rootView: root)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        updateWindow = window
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        if window === updateWindow { updateWindow = nil }
+        if window === settingsWindow { settingsWindow = nil }
     }
 
     // MARK: - 菜单

@@ -41,6 +41,15 @@ final class AppModel: ObservableObject {
     }
     static let passThroughKey = "RailTrace.includePassThroughStations"
 
+    /// 启动时自动检查 GitHub Releases 上的新版本（默认开启）。
+    @Published var autoUpdate: Bool {
+        didSet {
+            guard autoUpdate != oldValue else { return }
+            UserDefaults.standard.set(autoUpdate, forKey: Self.autoUpdateKey)
+        }
+    }
+    static let autoUpdateKey = "RailTrace.autoUpdate"
+
     /// 打开设置窗口。由 AppDelegate 注入（纯 AppKit 宿主没有 SwiftUI 的 Settings scene）。
     var openSettings: (() -> Void)?
 
@@ -48,6 +57,7 @@ final class AppModel: ObservableObject {
 
     init() {
         includePassThroughStations = UserDefaults.standard.bool(forKey: Self.passThroughKey)
+        autoUpdate = (UserDefaults.standard.object(forKey: Self.autoUpdateKey) as? Bool) ?? true
         trips = ordered(Storage.loadTrips())
         // 内置干线种子打底，用户自己查过的站序覆盖同名车次
         var merged = RailData.shared.seedRoutes
